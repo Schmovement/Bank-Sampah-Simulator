@@ -1223,6 +1223,18 @@
     layout();
     if (window.ResizeObserver) new ResizeObserver(layout).observe(stage); else window.addEventListener("resize", layout);
     V = { pick: pick, hint: hint, force: force, next: next, begin: begin };
+      // DEMO: posisi layar benda yang harus diketuk sekarang (dipakai spotlight panduan juri)
+      window.__d3t = window.__d3t || {};
+      window.__d3t[canvas.id] = function () {
+        if (!st || st.phase === "selesai" || st.stepDone || busy) return null;
+        var p;
+        if (st.phase === "bahan") { var ni = nextCorrect(); if (ni < 0) return null; p = items[ni].position.clone(); }
+        else if (cur && !cur.done) p = cur.def.obj && tools[cur.def.obj] ? tools[cur.def.obj].position.clone() : new V3(0, 0.8, 0);
+        else return null;
+        p.project(camera);
+        var r = canvas.getBoundingClientRect();
+        return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height };
+      };
     begin();
     requestAnimationFrame(frame);
   }
@@ -2304,6 +2316,18 @@
     layout();
     if (window.ResizeObserver) new ResizeObserver(layout).observe(stage); else window.addEventListener("resize", layout);
     V = { pick: pick, hint: hint, force: force, next: next, begin: begin };
+      // DEMO: posisi layar benda yang harus diketuk sekarang (dipakai spotlight panduan juri)
+      window.__d3t = window.__d3t || {};
+      window.__d3t[canvas.id] = function () {
+        if (!st || st.phase === "selesai" || st.stepDone || busy) return null;
+        var p;
+        if (st.phase === "bahan") { var ni = nextCorrect(); if (ni < 0) return null; p = items[ni].position.clone(); }
+        else if (cur && !cur.done) p = cur.def.obj && tools[cur.def.obj] ? tools[cur.def.obj].position.clone() : new V3(0, 0.8, 0);
+        else return null;
+        p.project(camera);
+        var r = canvas.getBoundingClientRect();
+        return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height };
+      };
     begin();
     requestAnimationFrame(frame);
   }
@@ -3511,6 +3535,18 @@
     layout();
     if (window.ResizeObserver) new ResizeObserver(layout).observe(stage); else window.addEventListener("resize", layout);
     V = { pick: pick, hint: hint, force: force, next: next, begin: begin };
+      // DEMO: posisi layar benda yang harus diketuk sekarang (dipakai spotlight panduan juri)
+      window.__d3t = window.__d3t || {};
+      window.__d3t[canvas.id] = function () {
+        if (!st || st.phase === "selesai" || st.stepDone || busy) return null;
+        var p;
+        if (st.phase === "bahan") { var ni = nextCorrect(); if (ni < 0) return null; p = items[ni].position.clone(); }
+        else if (cur && !cur.done) p = cur.def.obj && tools[cur.def.obj] ? tools[cur.def.obj].position.clone() : new V3(0, 0.8, 0);
+        else return null;
+        p.project(camera);
+        var r = canvas.getBoundingClientRect();
+        return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height };
+      };
     begin();
     requestAnimationFrame(frame);
   }
@@ -4691,6 +4727,18 @@
     layout();
     if (window.ResizeObserver) new ResizeObserver(layout).observe(stage); else window.addEventListener("resize", layout);
     V = { pick: pick, hint: hint, force: force, next: next, begin: begin };
+      // DEMO: posisi layar benda yang harus diketuk sekarang (dipakai spotlight panduan juri)
+      window.__d3t = window.__d3t || {};
+      window.__d3t[canvas.id] = function () {
+        if (!st || st.phase === "selesai" || st.stepDone || busy) return null;
+        var p;
+        if (st.phase === "bahan") { var ni = nextCorrect(); if (ni < 0) return null; p = items[ni].position.clone(); }
+        else if (cur && !cur.done) p = cur.def.obj && tools[cur.def.obj] ? tools[cur.def.obj].position.clone() : new V3(0, 0.8, 0);
+        else return null;
+        p.project(camera);
+        var r = canvas.getBoundingClientRect();
+        return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height };
+      };
     begin();
     requestAnimationFrame(frame);
   }

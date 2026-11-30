@@ -1274,9 +1274,6 @@ footer strong {
     animation: none !important;
   }
 }
-<<<<<<< HEAD
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
-
 /* ---------- ponsel: Langkah (jalur bernomor) dan Fase (anak tangga) ---------- */
 @media (max-width: 640px) {
   /* Langkah 1-5: lingkaran bernomor yang disambung garis putus-putus, teks bebas tanpa kotak */
@@ -1314,5 +1311,3 @@ footer strong {
   .why h3 { width: fit-content; padding: 3px 14px; background: var(--wc); color: var(--wo); border: var(--bw) solid var(--edge); border-radius: 99px; font-size: 1.05rem; }
   .why p { font-size: 0.97rem; line-height: 1.5; }
 }
-=======
->>>>>>> 78437e8c4af7e8e1efa649c96e917dedadf2c760

@@ -9,11 +9,15 @@ const QUIZ = require("./quiz-data");
 
 const PORT = process.env.PORT || 3000;
 const MONGODB_URI = process.env.MONGODB_URI;
-const DB_NAME = process.env.DB_NAME || "live_experiment";
-const ADMIN_KEY = process.env.ADMIN_KEY;
+// DEMO untuk juri: database terpisah dari sesi asli (live_experiment) supaya data eksperimen tidak tercampur
+const DB_NAME = process.env.DB_NAME || "live_experiment_demo";
 
-if (!MONGODB_URI || !ADMIN_KEY) {
-  console.error("MONGODB_URI dan ADMIN_KEY wajib diisi di file .env");
+if (!MONGODB_URI) {
+  console.error("MONGODB_URI wajib diisi di file .env");
+  process.exit(1);
+}
+if (DB_NAME === "live_experiment") {
+  console.error("Versi demo tidak boleh memakai database asli (live_experiment). Ganti DB_NAME di .env.");
   process.exit(1);
 }
 
@@ -24,8 +28,7 @@ app.get("/info.html", (req, res) => res.redirect("/")); // info sudah digabung k
 app.use(express.static(path.join(__dirname, "public")));
 
 /* ---------- helpers ---------- */
-const sha = (s) => crypto.createHash("sha256").update(String(s)).digest();
-const validAdmin = (key) => typeof key === "string" && crypto.timingSafeEqual(sha(key), sha(ADMIN_KEY));
+const validAdmin = () => true; // DEMO: panel admin terbuka tanpa kunci supaya juri bisa mencoba
 const str = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const isUid = (v) => typeof v === "string" && /^[a-z0-9]{16,40}$/.test(v);
 const noop = () => { };
@@ -174,11 +177,9 @@ io.on("connection", (socket) => {
       if (socket.data.sid !== sessionId) return ack({ ok: false, reset: true });
       const pre = cleanQuiz(data);
       if (!pre) return ack({ ok: false, error: "Jawaban belum lengkap atau tidak valid." });
-      const r = await users.updateOne(
-        { _id: uid, pre: { $exists: false } },
-        { $set: { pre, preAt: new Date() } }
-      );
-      ack({ ok: true, duplicate: r.matchedCount === 0, phase }); // kirim ulang = aman
+      // DEMO: juri boleh mengulang pre-task, jawaban terakhir yang dipakai
+      await users.updateOne({ _id: uid }, { $set: { pre, preAt: new Date() } });
+      ack({ ok: true, phase });
       pushStats();
     } catch (e) { console.error("pre:", e.message); ack({ ok: false, error: "Gagal menyimpan." }); }
   });
@@ -189,19 +190,16 @@ io.on("connection", (socket) => {
       const uid = socket.data.uid;
       if (!uid) return ack({ ok: false, error: "Belum masuk sesi." });
       if (socket.data.sid !== sessionId) return ack({ ok: false, reset: true });
-      if (phase !== "post") return ack({ ok: false, error: "Post-task belum dibuka admin." });
+      // DEMO: post-task boleh dikirim kapan saja dan tanpa pre-task (juri bisa melewati keduanya)
       const post = cleanQuiz(data);
       if (!post) return ack({ ok: false, error: "Jawaban belum lengkap atau tidak valid." });
+      // DEMO: juri boleh mengulang post-task, jawaban terakhir yang dipakai
       const doc = await users.findOneAndUpdate(
-        { _id: uid, pre: { $exists: true }, post: { $exists: false } },
+        { _id: uid },
         { $set: { post, postAt: new Date() } },
         { returnDocument: "after", projection: { pre: 1, post: 1, game: 1 } }
       );
-      if (!doc) {
-        const cur = await users.findOne({ _id: uid }, { projection: { pre: 1, post: 1, game: 1 } });
-        if (cur && cur.post) return ack({ ok: true, duplicate: true, result: await resultFor(cur, uid) });
-        return ack({ ok: false, error: "Selesaikan pre-task terlebih dahulu." });
-      }
+      if (!doc) return ack({ ok: false, error: "Gagal menyimpan." });
       ack({ ok: true, result: await resultFor(doc, uid) });
       pushStats();
     } catch (e) { console.error("post:", e.message); ack({ ok: false, error: "Gagal menyimpan." }); }
@@ -214,19 +212,55 @@ io.on("connection", (socket) => {
       const uid = socket.data.uid;
       if (!uid) return ack({ ok: false, error: "Belum masuk sesi." });
       if (socket.data.sid !== sessionId) return ack({ ok: false, reset: true });
-      if (phase === "wait") return ack({ ok: false, error: "Simulasi belum dibuka admin." });
+      // DEMO: skor tetap disimpan walau fase masih waiting room (juri bisa melewati waiting room)
       const skor = data && data.skor, total = data && data.total;
       const ms = data && data.ms;
       const msOk = Number.isInteger(ms) && ms >= 1 && ms <= MAX_MS ? ms : null;
       if (!Number.isInteger(skor) || !Number.isInteger(total) || total < 1 || total > 50 || skor < 0 || skor > total) {
         return ack({ ok: false, error: "Skor tidak valid." });
       }
-      const mine = { _id: uid, pre: { $exists: true }, post: { $exists: false } };
+      const mine = { _id: uid }; // DEMO: skor game tetap tercatat walau post-task sudah diisi
       await users.updateOne({ ...mine, "game.first": { $exists: false } }, { $set: { "game.first": skor, "game.firstMs": msOk } });
       await users.updateOne(mine, { $max: { "game.best": skor }, $set: { "game.total": total, "game.lastAt": new Date() }, $inc: { "game.plays": 1 } });
       ack({ ok: true });
-      pushStats();   // <-- baris baru ini
+      pushStats();
     } catch (e) { console.error("game:", e.message); ack({ ok: false, error: "Gagal menyimpan." }); }
+  });
+
+  /* DEMO: juri bisa mengubah skor sendiri (pre-task, post-task, game percobaan pertama) tanpa mengulang dari awal.
+     Jawaban dibuat ulang supaya cocok dengan skor: skor pertama soal benar, sisanya salah, jadi pembahasan tetap konsisten. */
+  function fakeAnswers(skor) {
+    const jawaban = QUIZ.map((it, i) => (i < skor ? it.a : (it.a + 1) % it.o.length));
+    return { jawaban, skor };
+  }
+  socket.on("demo:set-score", async (data, ack = noop) => {
+    try {
+      const uid = socket.data.uid;
+      if (!uid) return ack({ ok: false, error: "Belum masuk sesi." });
+      if (socket.data.sid !== sessionId) return ack({ ok: false, reset: true });
+      const kind = data && data.kind, skor = data && data.skor;
+      if (kind === "pre" || kind === "post") {
+        if (!Number.isInteger(skor) || skor < 0 || skor > QUIZ.length) return ack({ ok: false, error: "Skor harus angka 0 sampai " + QUIZ.length + "." });
+        await users.updateOne({ _id: uid }, { $set: { [kind]: fakeAnswers(skor), [kind + "At"]: new Date() } });
+      } else if (kind === "game") {
+        const cur = await users.findOne({ _id: uid }, { projection: { game: 1 } });
+        const total = cur && cur.game && Number.isInteger(cur.game.total) ? cur.game.total : 12;
+        if (!Number.isInteger(skor) || skor < 0 || skor > total) return ack({ ok: false, error: "Skor game harus angka 0 sampai " + total + "." });
+        const ms = data.ms;
+        if (ms !== null && ms !== undefined && !(Number.isInteger(ms) && ms >= 1000 && ms <= MAX_MS)) return ack({ ok: false, error: "Waktu harus antara 1 detik dan 60 menit, atau kosongkan." });
+        const best = Math.max(skor, cur && cur.game && Number.isInteger(cur.game.best) ? cur.game.best : 0);
+        await users.updateOne({ _id: uid }, {
+          $set: { "game.first": skor, "game.firstMs": Number.isInteger(ms) ? ms : null, "game.best": best, "game.total": total, "game.lastAt": new Date() },
+          $max: { "game.plays": 1 }
+        });
+      } else {
+        return ack({ ok: false, error: "Jenis skor tidak dikenal." });
+      }
+      const doc = await users.findOne({ _id: uid }, { projection: { pre: 1, post: 1, game: 1 } });
+      ack({ ok: true, hasPre: !!doc.pre, hasPost: !!doc.post, result: await resultFor(doc, uid) });
+      pushStats();
+      io.to("admins").emit("payouts:changed"); // leaderboard di panel admin ikut segar
+    } catch (e) { console.error("set-score:", e.message); ack({ ok: false, error: "Gagal menyimpan. Coba lagi." }); }
   });
 
   /* klaim hadiah top 3: simpan jenis e-wallet + nomor, sekali saja (tidak bisa ditimpa).
@@ -285,7 +319,6 @@ io.on("connection", (socket) => {
 
   socket.on("admin:goto-info", (ack = noop) => {
     if (!socket.data.admin) return ack({ ok: false, error: "Unauthorized" });
-    console.log("admin menekan tombol info");
     io.to("users").emit("goto:info");
     ack({ ok: true });
   });
@@ -397,5 +430,5 @@ app.get("/api/payouts.csv", async (req, res) => {
   if (saved && saved.phase) phase = saved.phase; // phase bertahan walau server restart
   if (saved && saved.sessionId) sessionId = saved.sessionId;
   else await state.updateOne({ _id: "session" }, { $set: { phase, sessionId } }, { upsert: true });
-  server.listen(PORT, () => console.log("Server jalan di http://localhost:" + PORT + " (phase: " + phase + ")"));
+  server.listen(PORT, () => console.log("DEMO jalan di http://localhost:" + PORT + " (db: " + DB_NAME + ", phase: " + phase + ")"));
 })().catch((e) => { console.error("Gagal start:", e.message); process.exit(1); });

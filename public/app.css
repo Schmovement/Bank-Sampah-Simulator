@@ -812,3 +812,130 @@ canvas.pdf-page {
   .podium li[data-rank="3"] { --h: 80px; }
   .pd-block { font-size: 2rem; }
 }
+
+/* DEMO juri */
+.demo-tag { display: inline-block; margin-left: 8px; padding: 2px 10px; border-radius: 999px; font-size: .75rem; font-weight: 700; letter-spacing: .02em; border: 1px solid currentColor; opacity: .8; vertical-align: middle; }
+.demo-admin { text-decoration: none; padding-left: 14px; } /* ukuran sama dengan tombol mode gelap, tidak lagi membesar di header ponsel */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* tombol pindah halaman baru muncul setelah juri memasukkan nama */
+.jump[hidden] { display: none; }
+
+
+/* kartu hasil: 2 kolom + kartu ke-3 selebar baris (tidak ada slot kosong), 3 kolom di layar lebar;
+   skor tidak patah jadi "10 /" lalu "10" */
+.res-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.res-grid .res:nth-child(3) { grid-column: 1 / -1; }
+@media (min-width: 760px) {
+  .res-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .res-grid .res:nth-child(3) { grid-column: auto; }
+}
+.res-grid .score { white-space: nowrap; font-size: clamp(1.9rem, 8vw, 3rem); line-height: 1.05; }
+
+/* polesan UX (t-minus) */
+/* ganti layar: muncul halus 200ms, bukan langsung "pop" */
+.screen-in { animation: screen-in .2s ease-out; }
+@keyframes screen-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+/* soal yang terlewat saat kirim kuis: garis tepi merah + label teks, tidak hanya warna */
+.q.missing { border-color: var(--bad); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 35%, transparent); }
+.q.missing h3::after { content: " · belum dijawab"; color: var(--bad); font-size: .85em; white-space: nowrap; }
+/* layar sentuh: efek hover tidak "nyangkut" setelah diketuk */
+@media (hover: none) {
+  .btn:hover { transform: none; box-shadow: 0 3px 0 var(--drop); }
+  .btn:active { transform: translateY(3px); box-shadow: 0 0 0 var(--drop); }
+  .jump-fab:hover { transform: none; box-shadow: 4px 4px 0 var(--drop); }
+}
+
+/* DEMO juri: navigasi melayang.
+   Warna dibalik (latar = warna teks halaman) supaya kontras maksimal di mode terang dan gelap
+   dan tidak tertukar dengan tombol aksen biasa. Garis tepi + bayangan keras mengikuti gaya situs. */
+body { padding-bottom: 104px; } /* tombol melayang tidak menutupi footer / tombol terakhir */
+.jump { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 900; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; max-width: calc(100vw - 32px); }
+.jump-fab {
+  display: inline-flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px 22px 10px 16px;
+  font: inherit; text-align: left; cursor: pointer; border-radius: 999px;
+  background: var(--fg); color: var(--bg); border: 3px solid var(--accent); box-shadow: 4px 4px 0 var(--drop);
+}
+.jump-fab:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--drop); }
+.jump-fab:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--drop); }
+.jump-fab:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+.jump-fab svg { width: 26px; height: 26px; flex: none; }
+.jump-fab .jf-txt { display: grid; line-height: 1.15; }
+.jump-fab .jf-main { font-size: 1.05rem; font-weight: 700; }
+.jump-fab .jf-sub { font-size: .8rem; opacity: .85; max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* denyut tiga kali hanya saat petunjuk tampil, sebagai penanda tombol baru */
+.jump.is-new .jump-fab { animation: jump-pulse 1.4s ease-out 3; }
+@keyframes jump-pulse { 0% { box-shadow: 4px 4px 0 var(--drop), 0 0 0 0 var(--accent); } 100% { box-shadow: 4px 4px 0 var(--drop), 0 0 0 16px transparent; } }
+@media (prefers-reduced-motion: reduce) {
+  .jump.is-new .jump-fab { animation: none; }
+  .jump-fab:hover, .jump-fab:active { transform: none; }
+}
+
+/* menu */
+.jump-menu { display: grid; gap: 6px; width: 280px; max-width: 100%; max-height: calc(100vh - 120px); overflow-y: auto; padding: 12px; border-radius: 16px; background: var(--surface); color: var(--fg); border: var(--bw) solid var(--edge); box-shadow: 4px 4px 0 var(--drop); }
+.jump-menu[hidden] { display: none; }
+.jump-title { margin: 2px 4px 6px; font-size: .85rem; font-weight: 700; color: var(--muted); }
+.jump-btn { display: flex; align-items: center; gap: 10px; min-height: 44px; font: inherit; text-align: left; text-decoration: none; color: inherit; padding: 8px 12px; border-radius: 10px; border: var(--bw) solid var(--line); background: transparent; cursor: pointer; }
+.jump-btn .n { display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; border-radius: 50%; font-size: .8rem; font-weight: 700; border: var(--bw) solid currentColor; }
+.jump-btn .here { margin-left: auto; font-size: .75rem; font-weight: 700; white-space: nowrap; }
+.jump-btn:hover, .jump-btn:focus-visible { border-color: var(--edge); background: var(--soft); outline: none; }
+.jump-btn:focus-visible { box-shadow: 0 0 0 3px var(--accent); }
+.jump-btn.on { background: var(--accent); color: var(--on-accent); border-color: var(--edge); font-weight: 700; }
+.jump-sep { height: var(--bw); background: var(--line); margin: 4px 0; }
+.jump-err { margin: 2px 4px 0; font-size: .85rem; color: var(--bad); font-weight: 700; }
+.jump-err:empty { display: none; }
+@media (max-width: 420px) {
+  .jump-fab { min-height: 56px; padding: 8px 18px 8px 14px; }
+  .jump-fab .jf-sub { max-width: 21ch; }
+}
+
+/* DEMO: panduan interaktif (spotlight). Lapisan transparan menangkap semua klik;
+   bayangan raksasa pada lingkaran menggelapkan sisa layar. */
+body.coach-on { overflow: hidden; }
+.coach { position: fixed; inset: 0; z-index: 1100; cursor: default; }
+.coach[hidden] { display: none; }
+.coach-ring {
+  position: fixed; pointer-events: none; border-radius: 999px;
+  box-shadow: 0 0 0 200vmax rgba(10, 8, 30, .72);
+  outline: 3px solid var(--accent); outline-offset: 0;
+  transition: left .4s ease, top .4s ease, width .4s ease, height .4s ease;
+}
+.coach-ring.tap { animation: coach-pulse 1.3s ease-out infinite; }
+@keyframes coach-pulse { 0% { outline-offset: 0; outline-color: var(--accent); } 100% { outline-offset: 12px; outline-color: transparent; } }
+.coach-tip {
+  position: fixed; width: min(340px, calc(100vw - 24px)); padding: 16px 18px;
+  background: var(--surface); color: var(--fg); border: var(--bw) solid var(--edge); border-radius: 18px; box-shadow: 4px 4px 0 var(--drop);
+}
+.coach-tip:focus { outline: none; }
+.coach-tip:focus-visible { box-shadow: 4px 4px 0 var(--drop), 0 0 0 3px var(--accent); }
+.coach-tip h2 { font-size: 1.3rem; margin: 0 0 6px; }
+.coach-tip p { margin: 0 0 10px; line-height: 1.5; }
+.coach-hint { font-weight: 700; color: var(--accent); }
+.coach-hint span { font-weight: 400; color: var(--muted); }
+.coach-hint[hidden] { display: none; }
+.tour-count { margin: 0 0 6px; font-size: .85rem; font-weight: 700; color: var(--muted); }
+.coach-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tour-skip { margin-left: auto; font: inherit; font-weight: 700; color: var(--muted); background: none; border: 0; padding: 10px 4px; min-height: 44px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.tour-skip:hover { color: var(--fg); }
+@media (prefers-reduced-motion: reduce) { .coach-ring { transition: none; } .coach-ring.tap { animation: none; outline-width: 4px; } }/* mode coba di panduan: area yang dilingkari bisa dipakai (game, kalkulator, praktik), sisanya tetap diblokir */
+.coach.play { pointer-events: none; }
+.coach-b { position: fixed; pointer-events: auto; }
+.coach.play .coach-tip { pointer-events: auto; }
+.coach:not(.play) .coach-b { display: none; }
+/* mode coba: kartu panduan jadi bar tipis di atas (judul + instruksi kiri, tombol kanan) */
+.coach.play .coach-tip { width: min(640px, calc(100vw - 16px)); padding: 10px 12px 10px 16px; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; }
+.coach.play .coach-tip .tour-count { display: none; }
+.coach.play .coach-tip h2 { font-size: 1.05rem; margin: 0; grid-column: 1; }
+.coach.play .coach-tip #coach-text { margin: 0; font-size: .92rem; grid-column: 1; }
+.coach.play .coach-tip .coach-hint { margin: 2px 0 0; font-size: .9rem; grid-column: 1; }
+.coach.play .coach-actions { grid-column: 2; grid-row: 1 / span 3; flex-direction: column; align-items: stretch; gap: 2px; }
+.coach.play .coach-actions .btn { min-height: 44px; padding-inline: 18px; }
+.coach.play .tour-skip { margin: 0; padding: 4px; min-height: 32px; font-size: .85rem; text-align: center; }
+/* lingkaran penunjuk benda 3D yang harus diketuk saat praktik di panduan */
+.coach-dot { position: fixed; width: 76px; height: 76px; margin: -38px 0 0 -38px; border-radius: 50%; pointer-events: none;
+  border: 4px solid var(--accent); box-shadow: 0 0 0 4px rgba(10, 8, 30, .55), 0 0 18px var(--accent);
+  animation: coach-dot 1.2s ease-out infinite; transition: left .2s, top .2s; }
+.coach-dot[hidden] { display: none; }
+@keyframes coach-dot { 0% { transform: scale(.85); opacity: 1; } 100% { transform: scale(1.25); opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .coach-dot { animation: none; transition: none; } }

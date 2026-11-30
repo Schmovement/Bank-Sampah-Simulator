@@ -14,9 +14,10 @@
 <body>
 <div class="wrap">
   <header class="top">
-    <div class="brand">Bank Sampah Simulator</div>
+    <div class="brand">Bank Sampah Simulator <small class="demo-tag">Demo juri</small></div>
     <nav aria-label="Pengaturan">
       <span class="conn off" id="conn" role="status">Menyambung...</span>
+      <a class="theme-btn demo-admin" href="admin.html" target="_blank" rel="noopener">Panel admin <span aria-hidden="true">&#8599;</span><span class="sr-only"> (tab baru)</span></a>
       <button type="button" class="theme-btn" id="theme-toggle" aria-pressed="false"><i aria-hidden="true"></i><span>Mode gelap</span></button>
     </nav>
   </header>
@@ -28,7 +29,7 @@
         <div>
           <p class="eyebrow" style="margin-bottom:16px">To make a better world, starts with you</p>
           <h1>Sampah juga punya harga</h1>
-          <p class="lead">Masukkan nama lengkapmu untuk masuk ke sesi. Kamu akan mengerjakan pre-task, menunggu sesi materi di waiting room, lalu lanjut ke latihan memilah sampah 3D, info daur ulang, dan post-task.</p>
+          <p class="lead">Masukkan nama lengkapmu untuk masuk ke sesi. Kamu akan mengerjakan pre-task, menunggu sesi materi di waiting room, lalu lanjut ke latihan memilah sampah 3D, info daur ulang, dan post-task. Setelah masuk, panduan singkat akan menunjukkan apa yang perlu dilakukan.</p>
         </div>
         <form class="panel" id="f-gate" autocomplete="off">
           <p class="eyebrow">Masuk sesi</p>
@@ -51,6 +52,7 @@
         <div class="quiz" id="quiz-pre"></div>
         <div class="game-actions">
           <button class="btn primary" id="b-pre" type="submit">Kirim jawaban</button>
+          <button class="btn" id="skip-pre" type="button">Lewati pre-task</button>
           <span class="quiz-score" id="pre-count"></span>
         </div>
         <p class="err" id="err1" role="alert"></p>
@@ -61,14 +63,15 @@
     <section class="screen" id="swait" hidden>
       <div class="sec-head">
         <p class="eyebrow">Waiting room</p>
-        <h1 class="pg">Pre-task selesai</h1>
+        <h1 class="pg" id="wait-title">Pre-task selesai</h1>
         <p>Silakan tunggu sesi materi selesai untuk melanjutkan ke simulasi. Kamu akan otomatis dipindah saat admin membuka simulasi, jadi tidak perlu menyegarkan halaman. Sambil menunggu, baca materi di bawah.</p>
       </div>
 
       <div class="panel wait-status" role="status" aria-live="polite">
         <span class="pulse" aria-hidden="true"></span>
-        <div><strong>Menunggu admin membuka simulasi</strong><span>Jawaban pre-task kamu sudah tersimpan.</span></div>
+        <div><strong>Menunggu admin membuka simulasi</strong><span id="wait-pre">Jawaban pre-task kamu sudah tersimpan.</span></div>
       </div>
+      <div class="game-actions"><button type="button" class="btn primary" id="skip-wait">Lewati, langsung ke simulasi</button></div>
 
       <div class="panel pdf-box" id="pdf-box">
         <div class="pdf-head">
@@ -137,6 +140,7 @@
         <div><strong><i class="chip" style="background:var(--c-res)"></i>Residu</strong>Kotor atau berlapis, sulit didaur ulang. Buang ke tempat sampah umum.</div>
         <div><strong><i class="chip" style="background:var(--c-b3)"></i>B3</strong>Baterai, lampu, bahan kimia. Jangan dicampur dengan sampah lain.</div>
       </div>
+      <div class="game-actions"><button type="button" class="btn" id="go-post2">Lewati ke post-task</button></div>
     </section>
 
     <!-- Layar info: materi bank sampah dan daur ulang (setelah latihan memilah, sebelum post-task) -->
@@ -328,8 +332,8 @@
       <section class="info-foot">
         <div class="panel" id="i-wait">
           <p class="eyebrow">Selesai membaca?</p>
-          <p>Tunggu instruksi admin. Kamu akan otomatis dipindah ke post-task.</p>
-          <div class="game-actions"><button type="button" class="btn" id="i-back">Kembali ke latihan memilah</button></div>
+          <p>Tunggu instruksi admin, atau langsung lanjut ke post-task.</p>
+          <div class="game-actions"><button type="button" class="btn primary" id="go-post">Lanjut ke post-task</button><button type="button" class="btn" id="i-back">Kembali ke latihan memilah</button></div>
         </div>
         <div class="panel" id="i-result" hidden>
           <p class="eyebrow">Post-task sudah selesai</p>
@@ -365,12 +369,19 @@
           <div class="game-actions"><button type="button" class="btn primary" id="b-claim">Claim hadiah</button></div>
         </div>
         <p>Terima kasih. Jawabanmu sudah tersimpan dan kamu boleh menutup halaman ini. Jawaban benar dan penjelasan tiap soal ada di bawah.</p>
+        <div class="game-actions res-edit" role="group" aria-label="Edit skor (mode demo)">
+          <button type="button" class="btn" data-edit="pre">Edit skor pre-task</button>
+          <button type="button" class="btn" data-edit="post">Edit skor post-task</button>
+          <button type="button" class="btn" data-edit="game">Edit skor game</button>
+        </div>
+        <div class="game-actions"><button type="button" class="btn" id="res-back">Kembali ke simulasi</button></div>
       </div>
 
       <form id="f-post" novalidate>
         <div class="quiz" id="quiz-post"></div>
         <div class="game-actions" id="post-actions">
           <button class="btn primary" id="b-post" type="submit">Kirim jawaban</button>
+          <button class="btn" id="skip-post" type="button">Lewati post-task</button>
           <span class="quiz-score" id="post-count"></span>
         </div>
         <p class="err" id="err3" role="alert"></p>
@@ -386,7 +397,8 @@
       <p class="lbl" id="dw-type-lbl">Pilih e-wallet</p>
       <div class="wallets" id="wallet-opts" role="group" aria-labelledby="dw-type-lbl"></div>
       <label class="lbl" for="wallet-no" id="wallet-no-lbl">Nomor e-wallet</label>
-      <input class="field" type="tel" id="wallet-no" inputmode="numeric" maxlength="20" placeholder="081234567890">
+      <input class="field" type="tel" id="wallet-no" inputmode="numeric" maxlength="20" placeholder="081234567890" aria-describedby="err-wallet">
+      <button type="button" class="btn" id="wallet-random">Isi nomor acak (demo)</button>
       <p class="err" id="err-wallet" role="alert"></p>
       <div class="game-actions">
         <button type="submit" class="btn primary">Lanjut</button>
@@ -430,14 +442,77 @@
   </footer>
 </div>
 
+<!-- DEMO juri: tombol navigasi yang selalu terlihat, lompat ke halaman mana saja -->
+<!-- DEMO juri: panduan interaktif. Lapisan gelap memblokir semua tombol kecuali bagian yang dilingkari -->
+<div class="coach" id="coach" hidden>
+  <div class="coach-ring" id="coach-ring" aria-hidden="true"></div>
+  <div class="coach-b"></div><div class="coach-b"></div><div class="coach-b"></div><div class="coach-b"></div>
+  <div class="coach-dot" id="coach-dot" aria-hidden="true" hidden></div>
+  <div class="coach-tip" id="coach-tip" role="dialog" aria-modal="true" aria-labelledby="coach-title" aria-describedby="coach-text" tabindex="-1">
+    <p class="tour-count" id="coach-count"></p>
+    <h2 id="coach-title"></h2>
+    <p id="coach-text"></p>
+    <p class="coach-hint" id="coach-hint">Klik bagian yang dilingkari <span>(atau tekan Enter)</span></p>
+    <div class="coach-actions">
+      <button type="button" class="btn primary" id="coach-next">Lanjut</button>
+      <button type="button" class="tour-skip" id="coach-skip">Lewati panduan</button>
+    </div>
+  </div>
+</div>
+
+<!-- DEMO juri: edit nama / skor tanpa mengulang dari awal -->
+<dialog class="dlg" id="dlg-edit" aria-labelledby="ed-title">
+  <form id="f-edit" novalidate autocomplete="off">
+    <h2 id="ed-title"></h2>
+    <label class="lbl" for="ed-val" id="ed-lbl"></label>
+    <input class="field" id="ed-val">
+    <div id="ed-ms-row" hidden>
+      <label class="lbl" for="ed-ms">Waktu (detik, boleh kosong)</label>
+      <input class="field" id="ed-ms" type="number" inputmode="decimal" min="1" max="3600" step="0.1">
+    </div>
+    <p class="err" id="ed-err" role="alert"></p>
+    <div class="game-actions">
+      <button type="submit" class="btn primary" id="ed-save">Simpan</button>
+      <button type="button" class="btn" id="ed-cancel">Batal</button>
+    </div>
+  </form>
+</dialog>
+
+<nav class="jump" id="jump" aria-label="Pindah halaman" hidden>
+  <div class="jump-menu" id="jump-menu" hidden>
+    <div id="jump-main">
+      <p class="jump-title">Pindah ke halaman</p>
+      <button type="button" class="jump-btn" data-go="s1"><span class="n">1</span>Pre-task</button>
+      <button type="button" class="jump-btn" data-go="swait"><span class="n">2</span>Waiting room</button>
+      <button type="button" class="jump-btn" data-go="s2"><span class="n">3</span>Latihan memilah 3D</button>
+      <button type="button" class="jump-btn" data-go="sinfo"><span class="n">4</span>Info daur ulang</button>
+      <button type="button" class="jump-btn" data-go="s3"><span class="n">5</span>Post-task &amp; hasil</button>
+      <div class="jump-sep" role="presentation"></div>
+      <button type="button" class="jump-btn" id="jump-open-edit"><span class="n" aria-hidden="true">&#9998;</span>Edit / kustomisasi<span class="here" aria-hidden="true">&#8250;</span></button>
+      <a class="jump-btn" href="admin.html" target="_blank" rel="noopener"><span class="n" aria-hidden="true">A</span>Panel admin<span class="here">tab baru &#8599;</span></a>
+      <button type="button" class="jump-btn" id="jump-tour"><span class="n" aria-hidden="true">?</span>Lihat panduan lagi</button>
+    </div>
+    <div id="jump-edit" hidden>
+      <button type="button" class="jump-btn" id="jump-back-main"><span class="n" aria-hidden="true">&#8249;</span>Kembali</button>
+      <p class="jump-title">Edit / kustomisasi</p>
+      <button type="button" class="jump-btn" data-edit="name"><span class="n" aria-hidden="true">&#9998;</span>Ganti nama</button>
+      <button type="button" class="jump-btn" data-edit="pre"><span class="n" aria-hidden="true">#</span>Edit skor pre-task</button>
+      <button type="button" class="jump-btn" data-edit="post"><span class="n" aria-hidden="true">#</span>Edit skor post-task</button>
+      <button type="button" class="jump-btn" data-edit="game"><span class="n" aria-hidden="true">#</span>Edit skor game (percobaan pertama)</button>
+    </div>
+    <p class="jump-err" id="jump-err" role="alert"></p>
+  </div>
+  <button type="button" class="jump-fab" id="jump-fab" aria-expanded="false" aria-controls="jump-menu">
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+    <span class="jf-txt"><span class="jf-main" id="jf-main">Pindah halaman</span><span class="jf-sub" id="jf-sub">Kamu di: Masuk</span></span>
+  </button>
+</nav>
+
 <script src="/socket.io/socket.io.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="pilah.js"></script>
 <script src="script.js"></script>
-<script src="daur3d.js"></script>
-<script src="daur3d2.js"></script>
-<script src="daur3d3.js"></script>
-<script src="daur3d4.js"></script>
+<script src="daur3d.js"></script><!-- berisi keempat praktik (botol, kaleng, kompos, ecobrick) -->
 <script src="app.js"></script>
 </body>
 </html>
