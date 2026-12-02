@@ -32,6 +32,11 @@ const validAdmin = () => true; // DEMO: panel admin terbuka tanpa kunci supaya j
 const str = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const isUid = (v) => typeof v === "string" && /^[a-z0-9]{16,40}$/.test(v);
 const noop = () => { };
+// klien bisa mengirim apa saja sebagai argumen terakhir: kalau bukan fungsi, abaikan (dulu: TypeError -> seluruh server mati)
+const safeAck = (a) => (typeof a === "function" ? a : noop);
+// jaring pengaman: satu error tak tertangani tidak boleh mematikan server untuk semua peserta
+process.on("unhandledRejection", (e) => console.error("unhandledRejection:", e && e.message));
+process.on("uncaughtException", (e) => console.error("uncaughtException:", e && e.message));
 const MAX_MS = 3600000; // batas wajar waktu satu permainan: 1 jam
 
 /* hadiah leaderboard memilah sampah (rupiah) dan pilihan e-wallet untuk pencairan */
@@ -143,7 +148,8 @@ function pushStats() {
 /* ---------- socket.io ---------- */
 io.on("connection", (socket) => {
   /* user masuk / masuk kembali (refresh, sinyal putus) */
-  socket.on("user:join", async (p, ack = noop) => {
+  socket.on("user:join", async (p, ack) => {
+    ack = safeAck(ack);
     try {
       const uid = p && p.uid, nama = str(p && p.nama, 60);
       const sid = p && p.sid;
@@ -170,7 +176,8 @@ io.on("connection", (socket) => {
   });
 
   /* simpan pre-task: hanya sekali, tidak bisa ditimpa */
-  socket.on("pre:submit", async (data, ack = noop) => {
+  socket.on("pre:submit", async (data, ack) => {
+    ack = safeAck(ack);
     try {
       const uid = socket.data.uid;
       if (!uid) return ack({ ok: false, error: "Belum masuk sesi." });
@@ -185,7 +192,8 @@ io.on("connection", (socket) => {
   });
 
   /* simpan post-task: update dokumen yang sama, data pre-task tidak disentuh */
-  socket.on("post:submit", async (data, ack = noop) => {
+  socket.on("post:submit", async (data, ack) => {
+    ack = safeAck(ack);
     try {
       const uid = socket.data.uid;
       if (!uid) return ack({ ok: false, error: "Belum masuk sesi." });
@@ -207,7 +215,8 @@ io.on("connection", (socket) => {
 
   /* skor latihan memilah: simpan skor permainan pertama (sekali), skor terbaik pribadi, dan jumlah permainan.
      Setelah post-task tersimpan, skor tidak diubah lagi. */
-  socket.on("game:score", async (data, ack = noop) => {
+  socket.on("game:score", async (data, ack) => {
+    ack = safeAck(ack);
     try {
       const uid = socket.data.uid;
       if (!uid) return ack({ ok: false, error: "Belum masuk sesi." });
@@ -233,7 +242,8 @@ io.on("connection", (socket) => {
     const jawaban = QUIZ.map((it, i) => (i < skor ? it.a : (it.a + 1) % it.o.length));
     return { jawaban, skor };
   }
-  socket.on("demo:set-score", async (data, ack = noop) => {
+  socket.on("demo:set-score", async (data, ack) => {
+    ack = safeAck(ack);
     try {
       const uid = socket.data.uid;
       if (!uid) return ack({ ok: false, error: "Belum masuk sesi." });
@@ -265,7 +275,8 @@ io.on("connection", (socket) => {
 
   /* klaim hadiah top 3: simpan jenis e-wallet + nomor, sekali saja (tidak bisa ditimpa).
      Peringkat dihitung ulang di server, jadi tidak bisa dipalsukan dari browser. */
-  socket.on("payout:save", async (data, ack = noop) => {
+  socket.on("payout:save", async (data, ack) => {
+    ack = safeAck(ack);
     try {
       const uid = socket.data.uid;
       if (!uid) return ack({ ok: false, error: "Belum masuk sesi." });
@@ -292,7 +303,8 @@ io.on("connection", (socket) => {
   });
 
   /* ---- admin ---- */
-  socket.on("admin:auth", (key, ack = noop) => {
+  socket.on("admin:auth", (key, ack) => {
+    ack = safeAck(ack);
     if (!validAdmin(key)) {
       socket.data.fails = (socket.data.fails || 0) + 1;
       ack({ ok: false });
@@ -305,7 +317,8 @@ io.on("connection", (socket) => {
     pushStats();
   });
 
-  socket.on("admin:set-phase", async (next, ack = noop) => {
+  socket.on("admin:set-phase", async (next, ack) => {
+    ack = safeAck(ack);
     try {
       if (!socket.data.admin) return ack({ ok: false, error: "Unauthorized" });
       if (!["wait", "simulator", "post"].includes(next)) return ack({ ok: false, error: "Phase tidak valid" });
@@ -317,14 +330,16 @@ io.on("connection", (socket) => {
     } catch (e) { console.error("set-phase:", e.message); ack({ ok: false, error: "Server bermasalah." }); }
   });
 
-  socket.on("admin:goto-info", (ack = noop) => {
+  socket.on("admin:goto-info", (ack) => {
+    ack = safeAck(ack);
     if (!socket.data.admin) return ack({ ok: false, error: "Unauthorized" });
     io.to("users").emit("goto:info");
     ack({ ok: true });
   });
 
   /* clear memory: arsipkan semua data user, hapus, lalu mulai sesi baru dari awal */
-  socket.on("admin:reset", async (ack = noop) => {
+  socket.on("admin:reset", async (ack) => {
+    ack = safeAck(ack);
     try {
       if (!socket.data.admin) return ack({ ok: false, error: "Unauthorized" });
       const docs = await users.find({}).toArray();
