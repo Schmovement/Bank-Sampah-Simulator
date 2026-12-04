@@ -4,6 +4,7 @@
   var KEY = "sim-guest";
   var STEP = "sim-step";   // "info" = peserta sudah lanjut dari latihan memilah ke info daur ulang
   var SCREENS = ["s0", "s1", "swait", "s2", "sinfo", "s3"];
+  var PAGE_NAMES = { s0: "Masuk", s1: "Pre-task", swait: "Waiting room", s2: "Latihan memilah", sinfo: "Info daur ulang", s3: "Post-task" };
   var socket = io();
 
   /* identitas guest: User ID acak dibuat di browser, disimpan supaya refresh tidak membuat dokumen baru */
@@ -49,6 +50,7 @@
           b.addEventListener("click", function () {
             Q.picks[qi] = oi;
             $(errId).textContent = "";
+            card.classList.remove("missing");
             btns.forEach(function (x, xi) {
               x.classList.toggle("picked", xi === oi);
               x.setAttribute("aria-pressed", xi === oi ? "true" : "false");
@@ -58,9 +60,27 @@
           btns.push(b); opts.appendChild(b);
         });
         card.appendChild(opts); card.appendChild(why); box.appendChild(card);
-        Q.cards.push({ btns: btns, why: why });
+        Q.cards.push({ btns: btns, why: why, el: card });
       });
       Q.update();
+    };
+    /* kuis belum lengkap: tandai soal yang belum dijawab, sebut nomornya, lalu gulir ke soal pertama yang terlewat */
+    Q.flagMissing = function () {
+      var miss = [];
+      Q.picks.forEach(function (p, i) {
+        var off = p < 0;
+        if (Q.cards[i]) Q.cards[i].el.classList.toggle("missing", off);
+        if (off) miss.push(i + 1);
+      });
+      if (!miss.length) return;
+      $(errId).textContent = miss.length === 1 ? "Pertanyaan nomor " + miss[0] + " belum dijawab."
+        : "Pertanyaan nomor " + miss.slice(0, -1).join(", ") + " dan " + miss[miss.length - 1] + " belum dijawab.";
+      var first = Q.cards[miss[0] - 1];
+      if (first) {
+        var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        try { first.el.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" }); } catch (e) { first.el.scrollIntoView(); }
+        if (first.btns[0]) first.btns[0].focus({ preventScroll: true });
+      }
     };
     Q.clear = function () { $(boxId).textContent = ""; $(countId).textContent = ""; Q.picks = []; Q.cards = []; };
     return Q;
@@ -139,7 +159,11 @@
   /* ---------- layar ---------- */
   function show(id) {
     SCREENS.forEach(function (x) { $(x).hidden = x !== id; });
-    if (current !== id) { current = id; window.scrollTo(0, 0); }
+    var changed = current !== id;
+    if (changed) { current = id; window.scrollTo(0, 0); }
+    document.title = (PAGE_NAMES[id] ? PAGE_NAMES[id] + " · " : "") + "Bank Sampah Simulator";
+    // transisi pendek saat berganti layar (dimatikan oleh prefers-reduced-motion di style.css)
+    if (changed) { var el = $(id); el.classList.remove("screen-in"); void el.offsetWidth; el.classList.add("screen-in"); }
     // adegan 3D dibuat sekali, saat layar latihan pertama kali tampil (ukuran kanvas baru bisa dibaca saat terlihat)
     if (id === "sinfo") { $("i-wait").hidden = hasPost; $("i-result").hidden = !hasPost; }
     if (id === "swait") initPdf();
@@ -207,6 +231,7 @@
     if (window.pdfjsLib) return open();
     var sc = document.createElement("script");
     sc.src = PDFJS; sc.async = true; sc.onload = open; sc.onerror = pdfFail;
+    sc.integrity = "sha512-q+4liFwdPC/bNdhUpZx6aXDx/h77yEQtn4I1slHydcbZK34nLaR3cAeYSJshoxIOq3mjEf7xJE8YWIUHMn+oCQ=="; sc.crossOrigin = "anonymous"; // file CDN tidak bisa diganti diam-diam
     document.head.appendChild(sc);
   }
   // putar layar HP / ubah ukuran jendela: render ulang supaya tetap tajam dan pas lebar
@@ -325,7 +350,7 @@
   /* Layar 1: pre-task */
   $("f-pre").addEventListener("submit", function (e) {
     e.preventDefault();
-    if (!pre.complete()) { $("err1").textContent = "Jawab semua pertanyaan dulu."; return; }
+    if (!pre.complete()) { pre.flagMissing(); return; }
     send("pre:submit", { jawaban: pre.picks }, $("b-pre"), $("err1"), function (res) {
       hasPre = true; phase = res.phase; route();
     });
@@ -334,7 +359,7 @@
   /* Layar 3: post-task */
   $("f-post").addEventListener("submit", function (e) {
     e.preventDefault();
-    if (!post.complete()) { $("err3").textContent = "Jawab semua pertanyaan dulu."; return; }
+    if (!post.complete()) { post.flagMissing(); return; }
     send("post:submit", { jawaban: post.picks }, $("b-post"), $("err3"), function (res) {
       hasPost = true; showResult(res.result); window.scrollTo(0, 0); route();
     });
@@ -411,6 +436,27 @@
     return /^08\d{8,12}$/.test(n) ? n : null;
   }
   function fmtNo(n) { return n.replace(/(\d{4})(?=\d)/g, "$1 "); }
+  /* alasan spesifik kenapa nomor ditolak (aturan sama dengan cleanNo), null kalau sudah benar */
+  function whyBadNo(type, raw) {
+    var n = String(raw || "").replace(/[\s.\-()]/g, ""), bca = type === "BCA";
+    if (!n) return bca ? "Nomor rekening BCA masih kosong. Isi 10 digit angka." : "Nomor HP " + type + " masih kosong.";
+    var bad = n.replace(/^\+/, "").replace(/\d/g, "");
+    if (bad) {
+      var uniq = bad.split("").filter(function (ch, k, a) { return a.indexOf(ch) === k; }).join(" ");
+      return "Nomor hanya boleh berisi angka. Hapus karakter ini: " + uniq;
+    }
+    if (bca) {
+      if (n.charAt(0) === "+") return "Nomor rekening BCA tidak memakai tanda +.";
+      if (n.length < 10) return "Nomor rekening BCA kurang " + (10 - n.length) + " digit (sekarang " + n.length + ", harus 10).";
+      if (n.length > 10) return "Nomor rekening BCA kelebihan " + (n.length - 10) + " digit (sekarang " + n.length + ", harus 10).";
+      return null;
+    }
+    n = n.replace(/^\+?62/, "0");
+    if (n.slice(0, 2) !== "08") return "Nomor HP harus diawali 08 atau +62. Nomormu diawali \"" + n.slice(0, 2) + "\".";
+    if (n.length < 10) return "Nomor HP kurang " + (10 - n.length) + " digit (sekarang " + n.length + " digit, minimal 10).";
+    if (n.length > 14) return "Nomor HP kelebihan " + (n.length - 14) + " digit (sekarang " + n.length + " digit, maksimal 14).";
+    return null;
+  }
 
   function updateClaim() {
     var w = lastTop && lastTop.winner;
@@ -511,7 +557,8 @@
     if (!walletType) { $("err-wallet").textContent = "Pilih jenis e-wallet dulu."; return; }
     var n = cleanNo(walletType, $("wallet-no").value);
     if (!n) {
-      $("err-wallet").textContent = walletType === "BCA" ? "Nomor rekening BCA harus 10 digit." : "Nomor HP tidak valid. Contoh: 081234567890.";
+      $("err-wallet").textContent = whyBadNo(walletType, $("wallet-no").value) || "Nomor belum sesuai format.";
+      $("wallet-no").focus();
       return;
     }
     walletNo = n;

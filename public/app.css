@@ -812,3 +812,25 @@ canvas.pdf-page {
   .podium li[data-rank="3"] { --h: 80px; }
   .pd-block { font-size: 2rem; }
 }
+
+/* ---------- t-minus audit: polesan UX & aksesibilitas ---------- */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* ganti layar: muncul halus 200ms, bukan langsung "pop" (dimatikan oleh prefers-reduced-motion di style.css) */
+.screen-in { animation: screen-in .2s ease-out; }
+@keyframes screen-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+/* soal yang terlewat saat kirim kuis: garis tepi merah + label teks, tidak hanya warna */
+.q.missing { border-color: var(--bad); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 35%, transparent); }
+.q.missing h3::after { content: " · belum dijawab"; color: var(--bad); font-size: .85em; white-space: nowrap; }
+/* layar sentuh: efek hover tidak "nyangkut" setelah diketuk */
+@media (hover: none) {
+  .btn:hover { transform: none; box-shadow: 0 3px 0 var(--drop); }
+  .btn:active { transform: translateY(3px); box-shadow: 0 0 0 var(--drop); }
+}
+/* kartu hasil: 2 kolom + kartu ke-3 selebar baris (tanpa slot kosong), 3 kolom di layar lebar; skor tidak patah baris */
+.res-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.res-grid .res:nth-child(3) { grid-column: 1 / -1; }
+@media (min-width: 760px) {
+  .res-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .res-grid .res:nth-child(3) { grid-column: auto; }
+}
+.res-grid .score { white-space: nowrap; font-size: clamp(1.9rem, 8vw, 3rem); line-height: 1.05; }

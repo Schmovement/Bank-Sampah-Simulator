@@ -19,7 +19,42 @@ if (!MONGODB_URI || !ADMIN_KEY) {
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server, { maxHttpBufferSize: 1e5 }); // payload maks ~100 KB
+app.disable("x-powered-by"); // jangan beri tahu penyerang framework yang dipakai
+app.set("trust proxy", 1); // Railway berada di depan server; req.ip = IP klien
+
+/* header keamanan: blokir clickjacking, sniffing tipe file, dan skrip dari domain lain */
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' https://cdnjs.cloudflare.com",
+  "worker-src 'self' blob: https://cdnjs.cloudflare.com", // worker PDF.js
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com",
+  "img-src 'self' data: blob:",
+  "connect-src 'self' ws: wss:", // socket.io ke server sendiri
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'"
+].join("; ");
+app.use((req, res, next) => {
+  res.setHeader("Content-Security-Policy", CSP);
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
+  if (req.secure) res.setHeader("Strict-Transport-Security", "max-age=15552000; includeSubDomains");
+  next();
+});
+
+// socket.io hanya menerima koneksi dari halaman situs ini sendiri (tanpa header Origin = klien non-browser, tetap boleh)
+const io = new Server(server, {
+  maxHttpBufferSize: 1e5, // payload maks ~100 KB
+  allowRequest: (req, cb) => {
+    const origin = req.headers.origin;
+    if (!origin) return cb(null, true);
+    try { cb(null, new URL(origin).host === req.headers.host); } catch (e) { cb(null, false); }
+  }
+});
 app.get("/info.html", (req, res) => res.redirect("/")); // info sudah digabung ke index.html
 app.use(express.static(path.join(__dirname, "public")));
 
@@ -29,7 +64,46 @@ const validAdmin = (key) => typeof key === "string" && crypto.timingSafeEqual(sh
 const str = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const isUid = (v) => typeof v === "string" && /^[a-z0-9]{16,40}$/.test(v);
 const noop = () => { };
+// klien bisa mengirim apa saja sebagai argumen terakhir: kalau bukan fungsi, abaikan (dulu: TypeError -> seluruh server mati)
+const safeAck = (a) => (typeof a === "function" ? a : noop);
+// jaring pengaman: satu error tak tertangani tidak boleh mematikan server untuk semua peserta
+process.on("unhandledRejection", (e) => console.error("unhandledRejection:", e && e.message));
+process.on("uncaughtException", (e) => console.error("uncaughtException:", e && e.message));
 const MAX_MS = 3600000; // batas wajar waktu satu permainan: 1 jam
+/* game memilah: 12 benda, tiap jawaban benar ada jeda otomatis 1,2 detik, jadi satu permainan utuh
+   mustahil di bawah ~10 detik. Skor di luar aturan ini ditolak supaya leaderboard berhadiah tidak mudah dipalsukan. */
+const GAME_ITEMS = 12;
+const MIN_GAME_MS = 10000;
+
+/* batas percobaan: kunci admin salah 10x per IP -> dikunci 5 menit; peserta baru per IP dibatasi (satu kelas bisa berbagi IP kampus) */
+const ipOf = (x) => String((x.headers && x.headers["x-forwarded-for"] || "").split(",").pop().trim() || x.address || x.ip || "?");
+const adminFails = new Map(); // ip -> { n, until }
+const ADMIN_MAX_FAILS = 10, ADMIN_LOCK_MS = 5 * 60 * 1000; // longgar: satu kelas bisa berbagi IP kampus dengan admin
+function adminLocked(ip) { const f = adminFails.get(ip); return !!(f && f.until > Date.now()); }
+function adminFail(ip) {
+  const f = adminFails.get(ip) || { n: 0, until: 0 };
+  f.n++; if (f.n >= ADMIN_MAX_FAILS) { f.until = Date.now() + ADMIN_LOCK_MS; f.n = 0; console.warn("admin dikunci sementara untuk", ip); }
+  adminFails.set(ip, f);
+}
+const joinCount = new Map(); // ip -> { n, reset }
+const JOIN_MAX = 300, JOIN_WINDOW_MS = 10 * 60 * 1000;
+function joinAllowed(ip) {
+  const now = Date.now(), j = joinCount.get(ip);
+  if (!j || j.reset < now) { joinCount.set(ip, { n: 1, reset: now + JOIN_WINDOW_MS }); return true; }
+  return ++j.n <= JOIN_MAX;
+}
+setInterval(() => { // bersihkan catatan lama supaya memori tidak terus bertambah
+  const now = Date.now();
+  adminFails.forEach((f, k) => { if (f.until < now && !f.n) adminFails.delete(k); });
+  joinCount.forEach((j, k) => { if (j.reset < now) joinCount.delete(k); });
+}, 10 * 60 * 1000).unref();
+// cek kunci admin dari HTTP (header x-admin-key), dengan batas percobaan yang sama
+function adminHttp(req, res) {
+  const ip = ipOf(req);
+  if (adminLocked(ip)) { res.status(429).json({ error: "Terlalu banyak percobaan. Coba lagi dalam 5 menit." }); return false; }
+  if (!validAdmin(req.get("x-admin-key"))) { adminFail(ip); res.status(401).json({ error: "Unauthorized" }); return false; }
+  return true;
+}
 
 /* hadiah leaderboard memilah sampah (rupiah) dan pilihan e-wallet untuk pencairan */
 const PRIZES = { 1: 100000, 2: 50000, 3: 25000 };
@@ -140,7 +214,8 @@ function pushStats() {
 /* ---------- socket.io ---------- */
 io.on("connection", (socket) => {
   /* user masuk / masuk kembali (refresh, sinyal putus) */
-  socket.on("user:join", async (p, ack = noop) => {
+  socket.on("user:join", async (p, ack) => {
+    ack = safeAck(ack);
     try {
       const uid = p && p.uid, nama = str(p && p.nama, 60);
       const sid = p && p.sid;
@@ -149,6 +224,8 @@ io.on("connection", (socket) => {
         if (sid !== sessionId) return ack({ ok: false, reset: true }); // browser dari sesi lama
       } else if (await users.findOne({ _id: uid }, { projection: { _id: 1 } })) {
         return ack({ ok: false, reset: true }); // ID lama tanpa tanda sesi
+      } else if (!joinAllowed(ipOf(socket.handshake))) { // peserta baru: cegah pengisian database massal dari satu IP
+        return ack({ ok: false, error: "Terlalu banyak peserta baru dari jaringan ini. Coba lagi beberapa menit lagi." });
       }
       socket.data.uid = uid;
       socket.data.sid = sessionId;
@@ -167,7 +244,8 @@ io.on("connection", (socket) => {
   });
 
   /* simpan pre-task: hanya sekali, tidak bisa ditimpa */
-  socket.on("pre:submit", async (data, ack = noop) => {
+  socket.on("pre:submit", async (data, ack) => {
+    ack = safeAck(ack);
     try {
       const uid = socket.data.uid;
       if (!uid) return ack({ ok: false, error: "Belum masuk sesi." });
@@ -184,7 +262,8 @@ io.on("connection", (socket) => {
   });
 
   /* simpan post-task: update dokumen yang sama, data pre-task tidak disentuh */
-  socket.on("post:submit", async (data, ack = noop) => {
+  socket.on("post:submit", async (data, ack) => {
+    ack = safeAck(ack);
     try {
       const uid = socket.data.uid;
       if (!uid) return ack({ ok: false, error: "Belum masuk sesi." });
@@ -209,7 +288,8 @@ io.on("connection", (socket) => {
 
   /* skor latihan memilah: simpan skor permainan pertama (sekali), skor terbaik pribadi, dan jumlah permainan.
      Setelah post-task tersimpan, skor tidak diubah lagi. */
-  socket.on("game:score", async (data, ack = noop) => {
+  socket.on("game:score", async (data, ack) => {
+    ack = safeAck(ack);
     try {
       const uid = socket.data.uid;
       if (!uid) return ack({ ok: false, error: "Belum masuk sesi." });
@@ -217,21 +297,24 @@ io.on("connection", (socket) => {
       if (phase === "wait") return ack({ ok: false, error: "Simulasi belum dibuka admin." });
       const skor = data && data.skor, total = data && data.total;
       const ms = data && data.ms;
-      const msOk = Number.isInteger(ms) && ms >= 1 && ms <= MAX_MS ? ms : null;
-      if (!Number.isInteger(skor) || !Number.isInteger(total) || total < 1 || total > 50 || skor < 0 || skor > total) {
+      // skor ikut menentukan hadiah: jumlah benda harus sesuai game, dan waktu wajib ada serta masuk akal
+      if (!Number.isInteger(skor) || total !== GAME_ITEMS || skor < 0 || skor > total) {
         return ack({ ok: false, error: "Skor tidak valid." });
       }
+      if (!Number.isInteger(ms) || ms < MIN_GAME_MS || ms > MAX_MS) return ack({ ok: false, error: "Waktu permainan tidak valid." });
+      const msOk = ms;
       const mine = { _id: uid, pre: { $exists: true }, post: { $exists: false } };
       await users.updateOne({ ...mine, "game.first": { $exists: false } }, { $set: { "game.first": skor, "game.firstMs": msOk } });
       await users.updateOne(mine, { $max: { "game.best": skor }, $set: { "game.total": total, "game.lastAt": new Date() }, $inc: { "game.plays": 1 } });
       ack({ ok: true });
-      pushStats();   // <-- baris baru ini
+      pushStats();
     } catch (e) { console.error("game:", e.message); ack({ ok: false, error: "Gagal menyimpan." }); }
   });
 
   /* klaim hadiah top 3: simpan jenis e-wallet + nomor, sekali saja (tidak bisa ditimpa).
      Peringkat dihitung ulang di server, jadi tidak bisa dipalsukan dari browser. */
-  socket.on("payout:save", async (data, ack = noop) => {
+  socket.on("payout:save", async (data, ack) => {
+    ack = safeAck(ack);
     try {
       const uid = socket.data.uid;
       if (!uid) return ack({ ok: false, error: "Belum masuk sesi." });
@@ -258,11 +341,14 @@ io.on("connection", (socket) => {
   });
 
   /* ---- admin ---- */
-  socket.on("admin:auth", (key, ack = noop) => {
+  socket.on("admin:auth", (key, ack) => {
+    ack = safeAck(ack);
+    // dulu: putus koneksi setelah 5x salah, tapi bisa langsung sambung ulang dan menebak lagi. Sekarang dikunci per IP.
+    const ip = ipOf(socket.handshake);
+    if (adminLocked(ip)) { ack({ ok: false, locked: true }); return; }
     if (!validAdmin(key)) {
-      socket.data.fails = (socket.data.fails || 0) + 1;
-      ack({ ok: false });
-      if (socket.data.fails >= 5) socket.disconnect(true);
+      adminFail(ip);
+      ack({ ok: false, locked: adminLocked(ip) });
       return;
     }
     socket.data.admin = true;
@@ -271,7 +357,8 @@ io.on("connection", (socket) => {
     pushStats();
   });
 
-  socket.on("admin:set-phase", async (next, ack = noop) => {
+  socket.on("admin:set-phase", async (next, ack) => {
+    ack = safeAck(ack);
     try {
       if (!socket.data.admin) return ack({ ok: false, error: "Unauthorized" });
       if (!["wait", "simulator", "post"].includes(next)) return ack({ ok: false, error: "Phase tidak valid" });
@@ -283,15 +370,16 @@ io.on("connection", (socket) => {
     } catch (e) { console.error("set-phase:", e.message); ack({ ok: false, error: "Server bermasalah." }); }
   });
 
-  socket.on("admin:goto-info", (ack = noop) => {
+  socket.on("admin:goto-info", (ack) => {
+    ack = safeAck(ack);
     if (!socket.data.admin) return ack({ ok: false, error: "Unauthorized" });
-    console.log("admin menekan tombol info");
     io.to("users").emit("goto:info");
     ack({ ok: true });
   });
 
   /* clear memory: arsipkan semua data user, hapus, lalu mulai sesi baru dari awal */
-  socket.on("admin:reset", async (ack = noop) => {
+  socket.on("admin:reset", async (ack) => {
+    ack = safeAck(ack);
     try {
       if (!socket.data.admin) return ack({ ok: false, error: "Unauthorized" });
       const docs = await users.find({}).toArray();
@@ -314,7 +402,7 @@ io.on("connection", (socket) => {
 
 /* ---------- export hasil (khusus admin) ---------- */
 app.get("/api/export", async (req, res) => {
-  if (!validAdmin(req.get("x-admin-key"))) return res.status(401).json({ error: "Unauthorized" });
+  if (!adminHttp(req, res)) return; // kunci admin + batas percobaan per IP
   try {
     const docs = await users.find({}).sort({ createdAt: 1 }).toArray();
     res.setHeader("Content-Disposition", 'attachment; filename="hasil.json"');
@@ -353,7 +441,7 @@ async function payoutRows() {
 }
 
 app.get("/api/payouts", async (req, res) => {
-  if (!validAdmin(req.get("x-admin-key"))) return res.status(401).json({ error: "Unauthorized" });
+  if (!adminHttp(req, res)) return; // kunci admin + batas percobaan per IP
   try { res.json({ rows: await payoutRows() }); }
   catch (e) { console.error("payouts:", e.message); res.status(500).json({ error: "Server bermasalah." }); }
 });
@@ -365,7 +453,7 @@ function csvCell(v) {
   return '"' + t.replace(/"/g, '""') + '"';
 }
 app.get("/api/payouts.csv", async (req, res) => {
-  if (!validAdmin(req.get("x-admin-key"))) return res.status(401).json({ error: "Unauthorized" });
+  if (!adminHttp(req, res)) return; // kunci admin + batas percobaan per IP
   try {
     const rows = await payoutRows();
     const head = ["Peringkat", "Nama", "Skor", "Total soal", "Waktu (detik)", "Hadiah (Rp)", "Status data", "E-wallet", "Nomor", "Peringkat saat klaim", "Waktu klaim", "User ID"];
@@ -384,6 +472,9 @@ app.get("/api/payouts.csv", async (req, res) => {
     res.send("\ufeff" + lines.join("\r\n") + "\r\n");
   } catch (e) { console.error("payouts.csv:", e.message); res.status(500).json({ error: "Server bermasalah." }); }
 });
+
+/* halaman 404 yang ramah (setelah semua rute lain) */
+app.use((req, res) => res.status(404).sendFile(path.join(__dirname, "public", "404.html")));
 
 /* ---------- start ---------- */
 (async function start() {

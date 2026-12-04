@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bank Sampah Simulator</title>
+<meta name="description" content="Simulasi bank sampah interaktif: pre-task, latihan memilah sampah 3D, info daur ulang, dan post-task untuk penelitian kewargaan ekologis.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,600..900&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="pilah.css">
@@ -387,6 +388,7 @@
       <div class="wallets" id="wallet-opts" role="group" aria-labelledby="dw-type-lbl"></div>
       <label class="lbl" for="wallet-no" id="wallet-no-lbl">Nomor e-wallet</label>
       <input class="field" type="tel" id="wallet-no" inputmode="numeric" maxlength="20" placeholder="081234567890">
+      <p class="dlg-sub">Nomor ini hanya dipakai untuk mengirim hadiah. <a href="privasi.html" target="_blank" rel="noopener">Pemberitahuan privasi</a></p>
       <p class="err" id="err-wallet" role="alert"></p>
       <div class="game-actions">
         <button type="submit" class="btn primary">Lanjut</button>
@@ -426,18 +428,15 @@
   </div>
 
   <footer>
-    <p><strong>Proyek penelitian mahasiswa Universitas Multimedia Nusantara (UMN), dilaksanakan di Universitas Trisakti.</strong> Halaman ini bukan situs resmi UMN maupun Universitas Trisakti dan memakai harga serta angka contoh untuk simulasi.</p>
+    <p><strong>Proyek penelitian mahasiswa Universitas Multimedia Nusantara (UMN), dilaksanakan di Universitas Trisakti.</strong> Halaman ini bukan situs resmi UMN maupun Universitas Trisakti dan memakai harga serta angka contoh untuk simulasi.</p> <p><a href="privasi.html">Pemberitahuan privasi</a></p>
   </footer>
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha512-dLxUelApnYxpLt6K2iomGngnHO83iUvZytA3YjDUCjT0HDOHKXnVYdf3hU4JjM8uEhxf9nD1/ey98U3t2vZ0qQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="pilah.js"></script>
 <script src="script.js"></script>
 <script src="daur3d.js"></script>
-<script src="daur3d2.js"></script>
-<script src="daur3d3.js"></script>
-<script src="daur3d4.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

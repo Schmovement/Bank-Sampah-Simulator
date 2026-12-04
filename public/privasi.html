@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Pemberitahuan privasi Bank Sampah Simulator: data apa yang dikumpulkan, untuk apa, dan bagaimana meminta penghapusannya.">
+<title>Pemberitahuan Privasi · Bank Sampah Simulator</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="app.css">
+<script src="theme.js" defer></script>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">Bank Sampah Simulator</div>
+    <nav aria-label="Pengaturan">
+      <a class="theme-btn" href="/" style="text-decoration:none;padding-left:14px">Kembali ke simulasi</a>
+      <button type="button" class="theme-btn" id="theme-toggle" aria-pressed="false"><i aria-hidden="true"></i><span>Mode gelap</span></button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="screen">
+      <div class="panel" role="note" style="border-color:var(--bad)">
+        <strong>DRAF, belum final.</strong> Teks ini adalah draf yang harus ditinjau oleh dosen pembimbing, komite etik penelitian, atau pihak yang berwenang sebelum dipublikasikan. Bagian bertanda [ISI] wajib dilengkapi.
+      </div>
+
+      <div class="sec-head">
+        <p class="eyebrow">Privasi</p>
+        <h1 class="pg">Pemberitahuan Privasi</h1>
+        <p>Terakhir diperbarui: [ISI tanggal]</p>
+      </div>
+
+      <div class="panel">
+        <h2>Siapa kami</h2>
+        <p>Bank Sampah Simulator adalah proyek penelitian mahasiswa Universitas Multimedia Nusantara (UMN) yang dilaksanakan di Universitas Trisakti. Penanggung jawab data: [ISI nama peneliti/tim], kontak: [ISI email].</p>
+
+        <h2>Data yang kami kumpulkan</h2>
+        <ul>
+          <li><strong>Nama</strong> yang kamu ketik saat masuk sesi.</li>
+          <li><strong>Jawaban dan skor</strong> pre-task dan post-task (10 soal pilihan ganda).</li>
+          <li><strong>Skor dan waktu</strong> latihan memilah sampah, serta jumlah permainan.</li>
+          <li><strong>Waktu</strong> kamu masuk dan mengirim jawaban.</li>
+          <li><strong>Jenis e-wallet dan nomor HP/rekening</strong>, hanya jika kamu masuk top 3 dan memilih mengklaim hadiah.</li>
+          <li>Sebuah <strong>ID acak</strong> yang disimpan di browser-mu (localStorage) supaya sesi tidak hilang saat halaman dimuat ulang. Kami tidak memakai cookie pelacak atau analitik.</li>
+        </ul>
+
+        <h2>Untuk apa data dipakai</h2>
+        <ul>
+          <li>Menjalankan sesi simulasi dan menampilkan hasilmu.</li>
+          <li>Analisis penelitian: membandingkan skor sebelum dan sesudah simulasi. [ISI apakah hasil dipublikasikan dan dalam bentuk apa, misalnya data agregat tanpa nama.]</li>
+          <li>Mengirim hadiah kepada pemenang top 3 (nomor e-wallet/rekening hanya dipakai untuk ini).</li>
+        </ul>
+
+        <h2>Siapa yang bisa melihat data</h2>
+        <ul>
+          <li>Tim peneliti melalui panel admin yang dilindungi kunci.</li>
+          <li>Peserta lain hanya melihat <strong>nama dan skor top 3</strong> di leaderboard.</li>
+          <li>Penyedia layanan yang memproses data atas nama kami: MongoDB Atlas (penyimpanan database), Railway (server), Google Fonts dan cdnjs/Cloudflare (huruf dan pustaka tampilan; menerima alamat IP saat halaman dimuat).</li>
+        </ul>
+
+        <h2>Berapa lama data disimpan</h2>
+        <p>[ISI, misalnya: data dihapus atau dianonimkan paling lambat X bulan setelah penelitian selesai. Nomor e-wallet/rekening dihapus setelah hadiah dikirim.]</p>
+
+        <h2>Hakmu</h2>
+        <p>Sesuai Undang-Undang Pelindungan Data Pribadi (UU No. 27 Tahun 2022), kamu dapat meminta salinan, perbaikan, atau penghapusan datamu, serta menarik persetujuan. Hubungi [ISI email] dengan menyebut nama yang kamu pakai dan perkiraan waktu sesi.</p>
+
+        <h2>Keamanan</h2>
+        <p>Koneksi ke situs ini terenkripsi (HTTPS). Akses admin dibatasi kunci dan percobaan kunci yang salah dibatasi. Tidak ada sistem yang sepenuhnya bebas risiko; jika terjadi kebocoran data kami akan memberi tahu peserta yang terdampak.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p><strong>Proyek penelitian mahasiswa Universitas Multimedia Nusantara (UMN), dilaksanakan di Universitas Trisakti.</strong> Halaman ini bukan situs resmi UMN maupun Universitas Trisakti.</p>
+  </footer>
+</div>
+</body>
+</html>
